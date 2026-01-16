@@ -3,39 +3,72 @@ import pandas as pd
 import plotly.express as px
 
 # ---------------------------------------------------------
-# ⚙️ KONFIGURATION - ANPASSA EFTER DINA QGIS-KOLUMNER HÄR
+# ⚙️ OMRÅDEN OCH FILER
 # ---------------------------------------------------------
-# Här mappar vi dina konstiga QGIS-namn till snygga namn i appen.
-# Ändra värdena till höger om det inte matchar din fil exakt.
-COLUMN_MAP = {
-    "X": "lon",                                           # QGIS 'AS_XY' ger X (Longitud)
-    "Y": "lat",                                           # QGIS 'AS_XY' ger Y (Latitud)
-    "Taklutning_median": "Taklutning",                    # Namnet på din lutningskolumn
-    "aspekt_median": "Riktning",                          # Namnet på din väderstreckskolumn (aspekt)
-    "adressomrade_faststalltnamn": "Gatuadress",          # Gatunamn
-    "adressplatsnummer": "Husnummer",                     # Husnummer
-    "bokstavstillagg": "Bokstav",                         # Bokstavstillägg (A, B, etc)
-    "postnummer": "Postnummer",                           # Postnummer
-    "postort": "Postort",                                 # Postort
-    "kommunnamn": "Kommun",                               # Kommun
-    "Takarea_m2": "Takarea",                              # Takarea i m²
-    "sol_median": "Soltimmar",                            # Soltimmar per dag (median)
-    "MedianInkomstinkomst_Field4": "Inkomst"              # Medianinkomst
+AREAS = {
+    "Ekenässjön": {
+        "file": "Solcells_leads.csv",
+        "name": "Ekenässjön",
+        "columns": {
+            "X": "lon",
+            "Y": "lat",
+            "Taklutning_median": "Taklutning",
+            "aspekt_median": "Riktning",
+            "adressomrade_faststalltnamn": "Gatuadress",
+            "adressplatsnummer": "Husnummer",
+            "bokstavstillagg": "Bokstav",
+            "postnummer": "Postnummer",
+            "postort": "Postort",
+            "kommunnamn": "Kommun",
+            "Takarea_m2": "Takarea",
+            "sol_median": "Soltimmar",
+            "MedianInkomstinkomst_Field4": "Inkomst"
+        }
+    },
+    "Jönköping": {
+        "file": "FINAL_V1.csv",
+        "name": "Jönköping",
+        "columns": {
+            "X": "lon",
+            "Y": "lat",
+            "lutning_median": "Taklutning",
+            "aspekt_median": "Riktning",
+            "adressomrade_faststalltnamn": "Gatuadress",
+            "adressplatsnummer": "Husnummer",
+            "bokstavstillagg": "Bokstav",
+            "postnummer": "Postnummer",
+            "postort": "Postort",
+            "kommunnamn": "Kommun",
+            "Takarea_m2": "Takarea",
+            "sol_median": "Soltimmar",
+            "Inkomstjkpglan — 000005FW_Field4": "Inkomst"
+        }
+    }
 }
 # ---------------------------------------------------------
 
-st.set_page_config(page_title="Solcells-Prospekt Ekenässjön", layout="wide", page_icon="☀️")
+st.set_page_config(page_title="Sesol Solar Scout", layout="wide", page_icon="☀️")
+
+# Områdesväljare längst upp
+st.markdown("### 📍 Välj område")
+selected_area = st.selectbox(
+    "Vilket område vill du analysera?",
+    options=list(AREAS.keys()),
+    index=0
+)
+
+area_config = AREAS[selected_area]
+COLUMN_MAP = area_config["columns"]
 
 # --- 1. Ladda och städa data ---
 @st.cache_data
-def load_data():
+def load_data(filename, column_map):
     try:
-        # Läser in CSV-filen (Se till att den heter exakt så här)
-        df = pd.read_csv("solcells_leads.csv")
+        # Läser in CSV-filen
+        df = pd.read_csv(filename)
         
         # Byt namn på kolumnerna baserat på inställningarna ovan
-        # Vi gör en "reverse lookup" för att bara byta namn på de som finns
-        existing_cols = {key: val for key, val in COLUMN_MAP.items() if key in df.columns}
+        existing_cols = {key: val for key, val in column_map.items() if key in df.columns}
         df = df.rename(columns=existing_cols)
         
         # Konvertera inkomst till numeriskt värde (multiplicera med 1000 eftersom det är i tusentals)
@@ -63,11 +96,12 @@ def load_data():
     except FileNotFoundError:
         return None
 
-df = load_data()
+# Ladda data baserat på valt område
+df = load_data(area_config["file"], COLUMN_MAP)
 
 # --- 2. Kontroll om filen saknas ---
 if df is None:
-    st.error("❌ Hittar inte filen 'solcells_leads.csv'")
+    st.error(f"❌ Hittar inte filen '{area_config['file']}'")
     st.info("Gör så här: Lägg din exporterade CSV-fil i samma mapp som denna python-fil.")
     st.stop()
 
@@ -154,7 +188,7 @@ if "Riktning" in filtered_df.columns:
     ]
 
 # --- 5. Huvud-UI ---
-st.title("☀️ Solcells potential: Ekenässjön")
+st.title(f"☀️ Solcells potential: {selected_area}")
 st.markdown(f"Vi hittade **{len(filtered_df)}** heta leads som matchar dina kriterier.")
 
 # Layout: Karta till vänster, Tabell till höger (eller under på mobil)
